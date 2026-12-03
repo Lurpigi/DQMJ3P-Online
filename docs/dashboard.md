@@ -103,12 +103,16 @@ not match). Large monsters keep their 2–4 stacked tiles, as in the game's part
 `server/sil/species_caps.json`, the max stats the SIL server's Grand Prix team check uses.
 
 Rank, family, size and max stats come from the v1.3 update's KindParam (`--kindparam-update`), the one
-the game loads: the base romfs only has placeholder stats for species 901–907. On 2026-11-22 the catalog
-was corrected for those seven species without rerunning the import (same values the command above gives).
+the game loads: the base romfs only has placeholder stats for species 901–907. Rows are matched on these
+values too: with the placeholders, the guide's "Re Vearn" row (Vearn, the Beholder) went to species 901 and
+its "Vearn" row (Great King Vearn) stayed unmatched. On 2026-12-03 the portraits were fixed with this
+matching (901 and 902, and 835 Kandar, which shares the portrait of its story copy 582); names, locations
+and items were kept from the previous catalog.
 
-The 720 portraits are committed in `web/public/monsters/` (about 2.7 MB, published with the site). Each
+The 721 portraits are committed in `web/public/monsters/` (about 2.7 MB, published with the site). Each
 catalog `art` entry records the guide row and the SHA-256 of the source image, so a rerun on another
-machine can be checked against them: on 2026-11-06 the IT guide zip reproduced all 720 files byte for byte.
+machine can be checked against them: on 2026-11-06 the IT guide zip reproduced all 720 files byte for byte,
+and on 2026-12-03 it reproduced the other 719 (the two Vearn files are new).
 
 The family icons (`web/public/families/`, 16 px) come from [DQMJ3P-Randomizer](https://github.com/Lurpigi/DQMJ3P-Randomizer)
 (`img/family_icons`), re-encoded without metadata. Catalog families 8 and 9 (`corrupted`, `unknown`) use its

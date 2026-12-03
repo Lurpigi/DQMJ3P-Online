@@ -8,7 +8,7 @@ Sources (all local files, nothing is fetched from the network):
                 6 x u16: HP MP ATK DEF AGI WIS) and size (+0x30, 0/1 small, 2 medium, 3 giga, 4 mega)
   --kindparam-update  the v1.3 update's KindParam.tp (patch:/data/Parameter/KindParam.tp, what the
                 game loads): its rank, family, size and max stats replace the base ones. The base
-                file only has placeholders for species 901-907. Rows are still matched on the base.
+                file only has placeholders for species 901-907. Rows are matched on these values too.
   --translation a DQMJ3P-IT-FanTranslation checkout: update/{it,eng}/Message/MonsterKindMessage.mes
                 (the v1.3 update texts, newer than it/ and eng/), it|eng/Message/LocationMessage.mes
   --french      a French MonsterKindMessage.mes (optional)
@@ -292,7 +292,10 @@ def main():
 
     sheet = Sheet(args.sheet)
     rows = sheet_rows(sheet)
-    links, unmatched = match_rows(rows, kinds, italian)
+    # Rows are matched on the stats and ranks the game loads; the Japanese names stay the base ones
+    game = {s: {**kind, **{k: params.get(s, kind)[k] for k in ("rank", "family", "size", "stats")}}
+            for s, kind in kinds.items()}
+    links, unmatched = match_rows(rows, game, italian)
 
     art, species_art, conflicts, failures = {}, {}, [], []
     if not args.no_images:
@@ -319,13 +322,24 @@ def main():
         for s in ids:
             species_art[s] = key
 
-    # Copies with the same Italian name and stats as a linked species share its portrait
-    by_identity = {(norm(italian.get("MK%04d" % s, "")), kinds[s]["stats"]): key for s, key in species_art.items()}
-    for s, kind in kinds.items():
+    # Copies of a linked species share its portrait: same stats and either the same Italian name, or
+    # (regular species only) the same Japanese name once the story-copy label is removed: the sheet
+    # row can be linked to the story copy, e.g. 582 "（ボス）カンダタ" for 835 "カンダタ"
+    def japanese(s):
+        return BOSS_JA.sub("", kinds[s]["ja"]).strip()
+
+    by_identity = {(norm(italian.get("MK%04d" % s, "")), game[s]["stats"]): key for s, key in species_art.items()}
+    by_japanese = {(japanese(s), game[s]["stats"]): key for s, key in species_art.items()
+                   if japanese(s) and not PLACEHOLDER_JA.match(kinds[s]["ja"])}
+    for s, kind in game.items():
         if s and s not in species_art:
             key = by_identity.get((norm(italian.get("MK%04d" % s, "")), kind["stats"]))
             if key and italian.get("MK%04d" % s, "-") not in ("", "-"):
                 species_art[s] = key
+            elif japanese(s) and not PLACEHOLDER_JA.match(kind["ja"]) and not BOSS_JA.match(kind["ja"]):
+                key = by_japanese.get((japanese(s), kind["stats"]))
+                if key:
+                    species_art[s] = key
 
     species = []
     for s, kind in sorted(kinds.items()):
@@ -395,7 +409,7 @@ def main():
               for r, ids, h in links if h == "stats"]
     lines += ["", "## Matches by name only or by near stats", "",
               "| Sheet row | Name | Species | Sheet stats | KindParam stats |", "|---|---|---|---|---|"]
-    lines += [f"| {r['row']} | {r['name']} | {ids[0]} | {r['stats']} | {kinds[ids[0]]['stats']} |"
+    lines += [f"| {r['row']} | {r['name']} | {ids[0]} | {r['stats']} | {game[ids[0]]['stats']} |"
               for r, ids, h in links if h in ("name", "stats-near")]
     lines += ["", "## Unmatched rows", "", "| Sheet row | Name | Name candidates | Stats candidates |", "|---|---|---|---|"]
     lines += [f"| {r['row']} | {r['name']} | {named or '-'} | {stats or '-'} |" for r, named, stats in unmatched]
