@@ -6,7 +6,8 @@ cd /opt/dqmj3p
 # Keep the running image to roll back to (docs/deploy.md)
 docker tag server-nex:latest server-nex:previous
 docker tag server-dashboard:latest server-dashboard:previous 2>/dev/null || true
-gunzip -c /tmp/server-nex.tar.gz | docker load   # server-nex and server-dashboard
+docker tag server-xbot:latest server-xbot:previous 2>/dev/null || true
+gunzip -c /tmp/server-nex.tar.gz | docker load   # server-nex, server-dashboard and server-xbot
 
 tar -xzf /tmp/server.tar.gz --no-same-owner
 chmod -R a+rX server/sil server/spotpass server/nncs server/nex/sql server/caddy
@@ -24,6 +25,7 @@ sleep 10
 failed=0
 services="postgres nex sil spotpass nncs"
 [ "$portal" = 1 ] && services="$services dashboard caddy"
+docker compose config --services </dev/null | grep -qx xbot && services="$services xbot"
 for service in $services; do
     state=$(docker compose ps --format '{{.State}}' "$service" </dev/null)
     echo "$service: $state"

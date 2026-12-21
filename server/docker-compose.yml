@@ -191,8 +191,34 @@ services:
       - caddy_data:/data
       - caddy_config:/config
 
+  # X bot (docs/xbot.md), enabled with COMPOSE_PROFILES=portal,xbot: posts the Grand Prix results
+  # read from the portal API. The game graphics come from your own dump (server/xbot/extract_assets.py).
+  xbot:
+    <<: *service
+    image: server-xbot:latest
+    build:
+      context: .
+      dockerfile: xbot/Dockerfile
+    profiles: ["xbot"]
+    mem_limit: 128m
+    read_only: true
+    depends_on:
+      - dashboard
+    environment:
+      XBOT_SINCE: ${XBOT_SINCE:-}
+      XBOT_CONSUMER_KEY: ${XBOT_CONSUMER_KEY:-}
+      XBOT_CONSUMER_SECRET: ${XBOT_CONSUMER_SECRET:-}
+      XBOT_ACCESS_TOKEN: ${XBOT_ACCESS_TOKEN:-}
+      XBOT_ACCESS_SECRET: ${XBOT_ACCESS_SECRET:-}
+    tmpfs:
+      - /tmp
+    volumes:
+      - ${XBOT_ASSETS_DIR:-./xbot-assets}:/assets:ro
+      - xbot_state:/state
+
 volumes:
   pg:
   datastore:
   caddy_data:
   caddy_config:
+  xbot_state:

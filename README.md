@@ -151,6 +151,7 @@ are not allowed in online modes.
 - [Game patch](docs/patch.md): each modification, its address, and its purpose.
 - [Automated deployment](docs/deploy.md): GitHub Actions, secrets, and `main` protection.
 - [Statistics portal](docs/dashboard.md): public championship archive, player histories and monster catalog (API on the VPS, site on GitHub Pages).
+- [X bot](docs/xbot.md): posts the podium of each finished Grand Prix edition on X, in five languages.
 - Reverse engineering notes in [re/notes](re/notes) (currently in Italian).
 
 ## Building the patch
