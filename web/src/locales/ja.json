@@ -208,5 +208,5 @@
     "update": {"title": "パッチの更新・言語の変更", "body": "新しいバージョンのパッチが出たときや翻訳を変えるときは、ここで今の個人用code.ipsを選んでください。同じアカウントで新しいファイルを作成します。ファイルはどこにも送信されません。", "file": "個人用code.ips", "button": "新しいcode.ipsを作成", "notPersonal": "このファイルは、このページで作成した個人用パッチではありません。", "done": "プレイヤーID {{pid}} の新しいcode.ipsをダウンロードしました。"},
     "install": {"title": "インストール", "step1": "ゲームをv1.3に更新してください。翻訳版で遊ぶ場合は、先にその手順に従って翻訳をインストールしてください。", "step2": "code.ipsを次の場所にコピーし、既存のファイルがあれば置き換えてください（Windowsのユーザーフォルダーは通常%APPDATA%\\Azaharです）：", "step3": "「Emulation > Configure > System」でNew 3DSモードをオンにし、「Enable required LLE modules for online features」をオフにしてください。", "step4": "VPNをオフにしてゲームを起動し、Wi-Fiひろばに入ってください。", "gp": "グランプリ：別のアカウントでグランプリに参加したことのあるセーブデータには、そのアカウントのフレンドコードが残っており、サーバーに拒否されます。その場合はGitHubでissueを作成してください。"}
   },
-  "footer": { "copyright": "© ARMOR PROJECT/BIRD STUDIO/SQUARE ENIX. All rights reserved.", "unofficial": "非公式ファンサイトです。スクウェア・エニックスおよび任天堂とは関係ありません。" }
+  "footer": { "copyright": "© ARMOR PROJECT/BIRD STUDIO/SQUARE ENIX. All rights reserved.", "unofficial": "非公式ファンサイトです。スクウェア・エニックスおよび任天堂とは関係ありません。", "x": "グランプリの結果をXで配信" }
 }

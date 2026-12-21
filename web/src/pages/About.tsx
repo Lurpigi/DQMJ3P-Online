@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { X_PROFILE } from "../components/Layout";
 
 export default function About() {
   const { t } = useTranslation();
@@ -20,6 +21,7 @@ export default function About() {
           <li>{t("about.credits.names")}</li>
           <li>{t("about.credits.game")}</li>
           <li><a href="https://github.com/Lurpigi/DQMJ3P-Online" rel="noopener">{t("about.credits.source")}</a></li>
+          <li><a href={X_PROFILE} rel="noopener">{t("footer.x")}: @DQMJ3P_Online</a></li>
         </ul>
       </section>
     </article>
