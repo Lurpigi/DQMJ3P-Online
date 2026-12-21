@@ -60,6 +60,9 @@ jobs:
           python -m pip install --quiet -r server/xbot/requirements.txt
           python -I server/xbot/test_xbot.py
           docker build -q -t server-xbot:test -f server/xbot/Dockerfile server
+          # a new named volume must be writable by the bot, as on the VPS
+          docker run --rm --read-only -v xbot-ci-state:/state server-xbot:test touch /state/state.json
+          docker volume rm xbot-ci-state
 
       - name: Portal backend tests
         working-directory: server/dashboard
