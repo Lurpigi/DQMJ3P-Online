@@ -11,6 +11,8 @@ import { L, useLocale } from "./L";
 const NAV = [["", "nav.overview"], ["/championships", "nav.championships"], ["/players", "nav.players"],
   ["/battles", "nav.battles"], ["/monsters", "nav.monsters"], ["/records", "nav.records"], ["/play", "nav.play"]] as const;
 
+export const X_PROFILE = "https://x.com/DQMJ3P_Online";
+
 export function Layout() {
   const locale = useLocale();
   const { t } = useTranslation();
@@ -71,6 +73,7 @@ export function Layout() {
           <nav aria-label={t("nav.secondary")}>
             <L to="/status">{t("nav.status")}</L>
             <L to="/about">{t("nav.about")}</L>
+            <a href={X_PROFILE} rel="noopener">{t("footer.x")}</a>
           </nav>
         </div>
         <p className="wrap copyright">{t("footer.copyright")} {t("footer.unofficial")}</p>

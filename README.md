@@ -9,6 +9,8 @@ and a game patch that connects to them.
 
 # [Dashboard online](https://lurpigi.github.io/DQMJ3P-Online/#/en)
 
+Grand Prix results are posted on X by [@DQMJ3P_Online](https://x.com/DQMJ3P_Online) ([docs/xbot.md](docs/xbot.md)).
+
 ## What works
 
 | Feature | Service | Status |
