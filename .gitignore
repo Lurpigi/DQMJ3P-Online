@@ -11,6 +11,8 @@ re/data/
 # Dati runtime dei server
 server/sil/data/
 server/data/
+server/xbot-assets/
+server/xbot/assets/
 server/data_test/
 server/nex/build/
 server/nex/.env
