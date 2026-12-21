@@ -7,21 +7,23 @@ portal (no friend codes, hidden players already left out).
     python xbot.py preview gp-grade-cal1-n8 --out DIR   # writes post-<lang>.txt and podium-<lang>.png
     python xbot.py run [--every 3600]                   # posts the editions finished since XBOT_SINCE
 
+    python xbot.py authorize [--out token.json]         # once: allow the app as the bot account
+    python xbot.py import-token < token.json            # copy that token file into XBOT_TOKEN
+
 Only the main post carries the portal link: X charges a post with a URL much more than one without.
-Without the four X keys, run only logs what it would post.
+Without the X client and the token file, run only logs what it would post.
 
 Settings (environment): XBOT_API (portal API base), XBOT_SITE (portal site), XBOT_CATALOG
 (monsters.json), XBOT_ASSETS (game graphics, extract_assets.py), XBOT_STATE (JSON file with the
 editions already posted), XBOT_SINCE (post the editions ending on or after this UTC day, YYYY-MM-DD), XBOT_FONT /
-XBOT_FONT_CJK, and the X keys XBOT_CONSUMER_KEY, XBOT_CONSUMER_SECRET, XBOT_ACCESS_TOKEN,
-XBOT_ACCESS_SECRET (OAuth 1.0a, app with read and write permission).
+XBOT_FONT_CJK, the X app XBOT_CLIENT_ID and XBOT_CLIENT_SECRET (OAuth 2.0, confidential client) and
+XBOT_TOKEN (the bot account's tokens, default token.json next to XBOT_STATE).
 """
 import argparse
 import base64
 import datetime
 import functools
 import hashlib
-import hmac
 import io
 import json
 import os
@@ -320,42 +322,129 @@ def podium_image(c, rows, cat, lang):
 
 
 # --- X -------------------------------------------------------------------------------------
-X_KEYS = ("XBOT_CONSUMER_KEY", "XBOT_CONSUMER_SECRET", "XBOT_ACCESS_TOKEN", "XBOT_ACCESS_SECRET")
+# OAuth 2.0 user context (apps created since December 2026 have no OAuth 1.0a). `authorize` runs the
+# PKCE flow once, as the bot account; the bot then refreshes its access token on its own. X rotates the
+# refresh token at every use, so the token file is rewritten each time and must have a single user.
+CLIENT = ("XBOT_CLIENT_ID", "XBOT_CLIENT_SECRET")
+SCOPES = "tweet.read tweet.write users.read media.write offline.access"
+AUTHORIZE_URL = os.environ.get("XBOT_AUTHORIZE_URL", "https://x.com/i/oauth2/authorize")
+REDIRECT = os.environ.get("XBOT_REDIRECT", "http://127.0.0.1:8765/callback")
+
+
+def token_path():
+    return os.environ.get("XBOT_TOKEN") or os.path.join(os.path.dirname(os.path.abspath(STATE)), "token.json")
 
 
 def x_ready():
-    return all(os.environ.get(k) for k in X_KEYS)
+    return all(os.environ.get(k) for k in CLIENT) and os.path.exists(token_path())
 
 
-def oauth_header(method, url, extra=None, keys=None, nonce=None, timestamp=None):
-    """OAuth 1.0a user context. The bodies here are JSON, so only the oauth_* values and the query
-    are signed (`extra` is for form bodies, used by the test with X's documented example)."""
-    ck, cs, tk, ts = keys or (os.environ[k] for k in X_KEYS)
-    params = {"oauth_consumer_key": ck, "oauth_nonce": nonce or secrets.token_hex(16),
-              "oauth_signature_method": "HMAC-SHA1", "oauth_timestamp": timestamp or str(int(time.time())),
-              "oauth_token": tk, "oauth_version": "1.0"}
-    enc = lambda v: urllib.parse.quote(v, safe="~")
-    query = urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query, keep_blank_values=True)
-    pairs = sorted((enc(k), enc(v)) for k, v in [*params.items(), *query, *(extra or {}).items()])
-    base = "&".join([method, enc(url.split("?")[0]), enc("&".join(f"{k}={v}" for k, v in pairs))])
-    sig = base64.b64encode(hmac.new(f"{enc(cs)}&{enc(ts)}".encode(), base.encode(), hashlib.sha1).digest()).decode()
-    params["oauth_signature"] = sig
-    return "OAuth " + ", ".join(f'{enc(k)}="{enc(v)}"' for k, v in sorted(params.items()))
+def write_private(path, data):
+    tmp = path + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(data, f)
+    os.replace(tmp, path)
 
 
-def x_call(path, body, idempotency=None):
+def token_request(form):
+    """POST /2/oauth2/token as a confidential client; stores the new tokens and returns them."""
+    cid, secret = (os.environ[k] for k in CLIENT)
+    basic = base64.b64encode(f"{cid}:{secret}".encode()).decode()
+    req = urllib.request.Request(X_API + "/oauth2/token", data=urllib.parse.urlencode(form).encode(),
+                                 headers={"Authorization": "Basic " + basic, "User-Agent": "dqmj3p-xbot",
+                                          "Content-Type": "application/x-www-form-urlencoded"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            data = json.load(r)
+    except urllib.error.HTTPError as e:
+        detail = e.read()[:300].decode("utf-8", "replace")
+        raise RuntimeError(f"X token: HTTP {e.code} {detail}") from None
+    tok = {"access_token": data["access_token"], "refresh_token": data["refresh_token"],
+           "expires_at": int(time.time()) + int(data.get("expires_in", 7200))}
+    write_private(token_path(), tok)
+    return tok
+
+
+def access_token():
+    with open(token_path(), encoding="utf-8") as f:
+        tok = json.load(f)
+    if tok.get("expires_at", 0) - time.time() < 120:
+        tok = token_request({"grant_type": "refresh_token", "refresh_token": tok["refresh_token"],
+                             "client_id": os.environ[CLIENT[0]]})
+    return tok["access_token"]
+
+
+def x_call(path, body=None, idempotency=None):
     url = X_API + path
-    headers = {"Authorization": oauth_header("POST", url), "Content-Type": "application/json",
-               "User-Agent": "dqmj3p-xbot"}
+    headers = {"Authorization": "Bearer " + access_token(), "User-Agent": "dqmj3p-xbot"}
+    data = None
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+        data = json.dumps(body).encode()
     if idempotency:
         headers["Idempotency-Key"] = idempotency
-    req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers, method="POST")
+    req = urllib.request.Request(url, data=data, headers=headers, method="GET" if body is None else "POST")
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
             return json.load(r)["data"]
     except urllib.error.HTTPError as e:
         detail = e.read()[:500].decode("utf-8", "replace")
         raise RuntimeError(f"X {path}: HTTP {e.code} {detail}") from None
+
+
+def authorize(open_browser=True):
+    """One-time PKCE flow: open the printed link while logged in as the bot account and allow the
+    app; the callback on 127.0.0.1 receives the code and the tokens go to the token file."""
+    import getpass
+    import http.server
+    import webbrowser
+    if not os.environ.get(CLIENT[0]):
+        os.environ[CLIENT[0]] = input("Client ID: ").strip()
+    if not os.environ.get(CLIENT[1]):
+        os.environ[CLIENT[1]] = getpass.getpass("Client Secret (not shown): ").strip()
+    verifier = secrets.token_urlsafe(64)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    state = secrets.token_urlsafe(16)
+    link = AUTHORIZE_URL + "?" + urllib.parse.urlencode({
+        "response_type": "code", "client_id": os.environ[CLIENT[0]], "redirect_uri": REDIRECT,
+        "scope": SCOPES, "state": state, "code_challenge": challenge, "code_challenge_method": "S256"})
+    got = {}
+
+    class Callback(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
+            ok = q.get("state") == state and "code" in q
+            if ok:
+                got["code"] = q["code"]
+            self.send_response(200 if ok else 400)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(("OK, you can close this tab." if ok else f"Not authorized: {q.get('error', 'bad state')}").encode())
+
+        def log_message(self, *a):
+            pass
+
+    where = urllib.parse.urlsplit(REDIRECT)
+    srv = http.server.HTTPServer((where.hostname, where.port), Callback)
+    print("Open this link logged in as the bot account and allow the app:\n\n" + link + "\n", flush=True)
+    if open_browser:
+        webbrowser.open(link)
+    while "code" not in got:
+        srv.handle_request()
+    srv.server_close()
+    token_request({"grant_type": "authorization_code", "code": got["code"], "redirect_uri": REDIRECT,
+                   "code_verifier": verifier, "client_id": os.environ[CLIENT[0]]})
+    me = x_call("/users/me")
+    print(f"Authorized as @{me['username']}. Tokens saved to {token_path()}")
+
+
+def import_token():
+    """Reads a token file on stdin (from `authorize` on another computer) into the token file."""
+    tok = json.load(sys.stdin)
+    write_private(token_path(), {k: tok[k] for k in ("access_token", "refresh_token", "expires_at")})
+    me = x_call("/users/me")
+    print(f"Token imported for @{me['username']}")
 
 
 def upload_image(img):
@@ -432,7 +521,7 @@ def run_once():
             log(f"{cid}: no entrants, skipped")
             continue
         if not x_ready():
-            log(f"{cid}: would post {len(LANGS)} posts (X keys not set)")
+            log(f"{cid}: would post {len(LANGS)} posts (X not set up)")
             continue
         cat = cat or load_catalog()
         done = entry.setdefault("posts", {})
@@ -476,11 +565,23 @@ def main():
     p.add_argument("--out", default="xbot-preview")
     r = sub.add_parser("run", help="post the editions finished since XBOT_SINCE")
     r.add_argument("--every", type=int, default=0, help="repeat every N seconds")
+    a = sub.add_parser("authorize", help="allow the app as the bot account (OAuth 2.0 PKCE, once)")
+    a.add_argument("--out", help="token file to write (default XBOT_TOKEN)")
+    a.add_argument("--no-browser", action="store_true", help="only print the link")
+    sub.add_parser("import-token", help="read a token file from stdin into XBOT_TOKEN")
     args = ap.parse_args()
+    if args.cmd == "authorize":
+        if args.out:
+            os.environ["XBOT_TOKEN"] = os.path.abspath(args.out)
+        authorize(not args.no_browser)
+        return
+    if args.cmd == "import-token":
+        import_token()
+        return
     if args.cmd == "preview":
         preview(args.championship, args.out)
     elif args.cmd == "run":
-        log(f"xbot: X keys {'set' if x_ready() else 'not set (dry run)'}, since {SINCE or 'the beginning'}")
+        log(f"xbot: X {'ready' if x_ready() else 'client or token not set (dry run)'}, since {SINCE or 'the beginning'}")
         while True:
             try:
                 run_once()

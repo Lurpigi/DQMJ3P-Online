@@ -8,7 +8,7 @@ portal language (Japanese, Italian, Spanish, French), each with its own image an
 |---|---|
 | Bot | `server/xbot/xbot.py`, Compose service `xbot` (profile `xbot`, needs `portal`) |
 | Game graphics | `server/xbot/extract_assets.py`, run on your own game dump |
-| Tests | `server/xbot/test_xbot.py` (OAuth signature, publish against a fake X API) |
+| Tests | `server/xbot/test_xbot.py` (publish against a fake X API, token refresh) |
 
 ## What a post contains
 
@@ -31,9 +31,10 @@ a link, so an edition costs about $0.26 plus the image uploads. That is two edit
 
 ## Setup
 
-1. **X account and app.** In the [developer console](https://console.x.com), create an app for the bot
-   account with **Read and write** permission, then generate the API key and secret and the access token
-   and secret of the bot account (OAuth 1.0a). Buy credits.
+1. **X account and app.** In the [developer console](https://console.x.com), logged in as the bot
+   account, open the app and set up **User authentication settings**: *Read and write*, type *Web app,
+   automated app or bot*, callback `http://127.0.0.1:8765/callback`. Keep the OAuth 2.0 **Client ID**
+   and **Client Secret**. Apps created since December 2026 have no OAuth 1.0a. Buy credits.
 2. **Game graphics.** The textures are Square Enix's and are not in this repository. On a computer with
    your game dump (`PackEnglishV9/MainFS/data/Layout` or the romfs `data/Layout`):
 
@@ -43,12 +44,27 @@ a link, so an edition costs about $0.26 plus the image uploads. That is two edit
    ```
 
 3. **`.env` on the VPS:** add `xbot` to `COMPOSE_PROFILES` (for example `portal,xbot`), set
-   `XBOT_SINCE` (the editions ending on or after that day are posted) and the four keys
-   `XBOT_CONSUMER_KEY`, `XBOT_CONSUMER_SECRET`, `XBOT_ACCESS_TOKEN`, `XBOT_ACCESS_SECRET`.
-4. `docker compose up -d xbot`. The bot checks every hour.
+   `XBOT_SINCE` (the editions ending on or after that day are posted), `XBOT_CLIENT_ID` and
+   `XBOT_CLIENT_SECRET`.
+4. **Bot token, once.** On your computer, with a browser logged in as the bot account:
 
-Without the keys the bot runs dry: it logs `would post` for each edition and posts nothing. Start that
-way to check the log, then add the keys.
+   ```
+   python server/xbot/xbot.py authorize --out token.json
+   ```
+
+   It asks for the Client ID and Secret, opens the X consent page and writes `token.json` when you
+   allow the app. Copy it into the bot's volume, then delete the local copy: X rotates the refresh
+   token at each use, so only one copy can stay valid.
+
+   ```
+   docker compose run --rm -T xbot python -I xbot.py import-token < token.json
+   ```
+
+5. `docker compose up -d xbot`. The bot checks every hour and refreshes its token on its own.
+
+Without the client or the token the bot runs dry: it logs `would post` for each edition and posts
+nothing. Start that way to check the log. If the token stops working (app revoked, unused for months),
+run step 4 again.
 
 ## Operations
 

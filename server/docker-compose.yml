@@ -206,10 +206,8 @@ services:
       - dashboard
     environment:
       XBOT_SINCE: ${XBOT_SINCE:-}
-      XBOT_CONSUMER_KEY: ${XBOT_CONSUMER_KEY:-}
-      XBOT_CONSUMER_SECRET: ${XBOT_CONSUMER_SECRET:-}
-      XBOT_ACCESS_TOKEN: ${XBOT_ACCESS_TOKEN:-}
-      XBOT_ACCESS_SECRET: ${XBOT_ACCESS_SECRET:-}
+      XBOT_CLIENT_ID: ${XBOT_CLIENT_ID:-}
+      XBOT_CLIENT_SECRET: ${XBOT_CLIENT_SECRET:-}
     tmpfs:
       - /tmp
     volumes:

@@ -1,10 +1,12 @@
-"""Offline tests: OAuth signature against X's documented example, and a full publish against a fake X
-API (python -I test_xbot.py, needs Pillow). Without XBOT_ASSETS it draws placeholder game graphics."""
+"""Offline tests: a full publish against a fake X API, with the OAuth 2.0 token refreshed on the way
+ (python -I test_xbot.py, needs Pillow). Without XBOT_ASSETS it draws placeholder game graphics."""
+import base64
 import json
 import os
 import sys
 import tempfile
 import threading
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -18,17 +20,6 @@ if not os.environ.get("XBOT_ASSETS"):
         Image.new("RGBA", size, (200, 120, 40, 255)).save(os.path.join(xbot.ASSETS, name + ".png"))
 
 
-def test_signature():
-    # https://developer.x.com/en/docs/authentication/oauth-1-0a/creating-a-signature
-    h = xbot.oauth_header(
-        "POST", "https://api.twitter.com/1.1/statuses/update.json?include_entities=true",
-        extra={"status": "Hello Ladies + Gentlemen, a signed OAuth request!"},
-        keys=("xvz1evFS4wEEPTGEFPHBog", "kAcSOqF21Fu85e7zjz7ZN2U4ZRhfV3WpwPAoE3Z7kBw",
-              "370773112-GmHxMAgYyLbNEtIKZeRNFsMKPR9EyMZeS9weJAEb", "LswwdoUaIvS8ltyTt5jkRh4J50vUPVVHtR2YPi5kE"),
-        nonce="kYjzVBB8Y0ZFabxSWbWovY3uYSQ2pTgmZeNu2VS4cg", timestamp="1318622958")
-    assert 'oauth_signature="hCtSmYh%2BiHYCEqBWrE7C7hYmtUk%3D"' in h, h
-
-
 C = {"id": "gp-grade-cal1-n8", "mode": "grade", "edition": 8, "status": "final", "rules": {"kind": "open"},
      "starts_at": "2026-12-13T23:00:00Z", "ends_at": "2026-12-20T23:00:00Z", "entrants": 2, "entries": 9,
      "days": {"first": "2026-12-14", "last": "2026-12-20"}}
@@ -39,12 +30,24 @@ ROWS = [{"position": 1, "rank": 1, "player": {"id": "p1", "name": "Alpha"}, "rou
 
 
 def test_publish():
-    calls, posted = [], []
+    calls, posted, refreshes = [], [], []
 
     class X(BaseHTTPRequestHandler):
         def do_POST(self):
-            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            assert self.headers["Authorization"].startswith("OAuth ")
+            raw = self.rfile.read(int(self.headers["Content-Length"]))
+            if self.path == "/2/oauth2/token":   # refresh: a new access token and a rotated refresh token
+                form = dict(urllib.parse.parse_qsl(raw.decode()))
+                assert self.headers["Authorization"] == "Basic " + base64.b64encode(b"cid:csecret").decode()
+                assert form["grant_type"] == "refresh_token" and form["refresh_token"] == f"r{len(refreshes)}"
+                refreshes.append(form)
+                n = len(refreshes)
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(json.dumps({"access_token": f"a{n}", "refresh_token": f"r{n}",
+                                             "expires_in": 7200}).encode())
+                return
+            body = json.loads(raw)
+            assert self.headers["Authorization"] == f"Bearer a{len(refreshes)}", self.headers["Authorization"]
             calls.append((self.path, body, self.headers.get("Idempotency-Key")))
             fail = self.path == "/2/tweets" and body["text"].startswith("🏆 Risultati") and len(calls) < 8
             pid = str(len(calls))
@@ -63,8 +66,10 @@ def test_publish():
     xbot.X_API = f"http://127.0.0.1:{srv.server_port}/2"
     xbot.STATE = os.path.join(tmp, "state.json")
     xbot.SINCE = "2026-12-14"
-    for k in xbot.X_KEYS:
-        os.environ[k] = "test"
+    os.environ.pop("XBOT_TOKEN", None)
+    os.environ["XBOT_CLIENT_ID"], os.environ["XBOT_CLIENT_SECRET"] = "cid", "csecret"
+    # an expired access token: the first call refreshes it and stores the rotated refresh token
+    json.dump({"access_token": "old", "refresh_token": "r0", "expires_at": 0}, open(xbot.token_path(), "w"))
     xbot.get = lambda path: {"items": [C, {**C, "id": "gp-limit-cal1-n8", "mode": "limit"},
                                        {**C, "id": "gp-grade-cal1-n7", "ends_at": "2026-12-13T23:00:00Z"}]}
     xbot.edition = lambda cid: (C, ROWS) if cid == C["id"] else ({**C, "id": cid}, [])
@@ -75,7 +80,10 @@ def test_publish():
     assert state["editions"]["gp-limit-cal1-n8"] == {"status": "empty"}
     assert "gp-grade-cal1-n7" not in state["editions"]
     assert set(state["editions"][C["id"]]["posts"]) == {"en", "ja"} and "status" not in state["editions"][C["id"]]
+    assert len(refreshes) == 1
+    assert json.load(open(xbot.token_path()))["refresh_token"] == "r1"
     xbot.run_once()   # resumes with it, es, fr
+    assert len(refreshes) == 1   # the access token is still valid
     state = json.load(open(xbot.STATE, encoding="utf-8"))
     assert state["editions"][C["id"]]["status"] == "posted"
     posts = [(b, k) for p, b, k in calls if p == "/2/tweets"]
@@ -94,6 +102,5 @@ def test_publish():
 
 
 if __name__ == "__main__":
-    test_signature()
     test_publish()
     print("xbot tests OK")
