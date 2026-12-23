@@ -447,7 +447,7 @@
     "credits": {
       "title": "Credits",
       "art": "Monster portraits: DQM J3 Professional Master's guide by StrangeServer & Yggdrasil.",
-      "names": "Monster names: the game's texts and the Italian and French fan translations.",
+      "names": "Monster names: the game's texts, DQMJ3P-english-fixed and the Italian, Spanish and French fan translations.",
       "game": "Dragon Quest Monsters: Joker 3 Professional, its characters, monster artwork and the Slime logo © ARMOR PROJECT/BIRD STUDIO/SQUARE ENIX. All rights reserved. This fan project is not affiliated with or endorsed by Square Enix or Nintendo.",
       "source": "Source code"
     }
@@ -477,8 +477,8 @@
       "guide": "Installation guide for 3DS and for Azahar with Pretendo"
     },
     "variant": {
-      "jp": "Japanese, or English Fixed v2.21",
-      "it": "Italian fan translation 1.1.9"
+      "jp": "Japanese, or English Fixed v2.21–v2.23",
+      "it": "Italian fan translation 1.1.9–1.1.12"
     },
     "create": {
       "title": "Create an account for Azahar without Pretendo",

@@ -11,6 +11,9 @@ Sources (all local files, nothing is fetched from the network):
                 file only has placeholders for species 901-907. Rows are matched on these values too.
   --translation a DQMJ3P-IT-FanTranslation checkout: update/{it,eng}/Message/MonsterKindMessage.mes
                 (the v1.3 update texts, newer than it/ and eng/), it|eng/Message/LocationMessage.mes
+  --english     Message folder of the DQMJ3P-english-fixed base game (optional: monster, item and
+                location names). Without it the English names are those of update/eng, the 2021 patch
+  --spanish     Message folder of the Spanish v1.3 update (optional: monster and item names)
   --french      a French MonsterKindMessage.mes (optional)
   --japanese-locations  an untranslated LocationMessage.mes (optional, Japanese location names)
 
@@ -28,7 +31,12 @@ to all of them. Rows without evidence stay unmatched and are listed in the repor
 Images are decoded and re-encoded with Pillow (size limits, no metadata), normalised to 96 px
 wide tiles: large monsters are 2-4 tiles stacked vertically, as in the game's party list.
 
-usage: python -I tools/import-monsters/import_monsters.py --sheet GUIDE.zip --kindparam KindParam.tp
+--names-only refreshes the names in an existing catalog from --translation, --english and --spanish, and
+keeps everything else (portraits, matches, stats, the other languages).
+
+usage: python -I tools/import-monsters/import_monsters.py --names-only [--translation ../DQMJ3P-IT-FanTranslation]
+         [--english en/Message] [--spanish es/Message]
+       python -I tools/import-monsters/import_monsters.py --sheet GUIDE.zip --kindparam KindParam.tp
          --translation ../DQMJ3P-IT-FanTranslation [--french fr/Message/MonsterKindMessage.mes]
          [--japanese-locations fr/Message/LocationMessage.mes]
          [--kindparam-update UPDATE/KindParam.tp] [--catalog server/dashboard/data/monsters.json]
@@ -256,12 +264,83 @@ def write_caps(species, version, path):
         f.write("\n")
 
 
+def catalog_version(body):
+    return hashlib.sha256(json.dumps(body, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
+
+
+def write_catalog(catalog, path):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(catalog, f, ensure_ascii=False, separators=(",", ":"))
+        f.write("\n")
+
+
+def clean(name):
+    name = (name or "").strip()
+    return "" if name == "-" else name
+
+
+def message_file(folder, name):
+    texts, _ = read_mes(os.path.join(folder, name))
+    if not texts:
+        raise SystemExit(f"{name} not found in {folder}")
+    return texts
+
+
+LANGUAGES = ("en", "it", "es", "fr", "ja")
+NAME_SOURCES = {"en": "DQMJ3P-english-fixed", "es": "Spanish fan translation",
+                "it": "update/it/Message/MonsterKindMessage.mes"}
+
+
+def refresh_names(args):
+    """New names, for the languages given, in the catalog already on disk."""
+    with open(args.catalog, encoding="utf-8") as f:
+        catalog = json.load(f)
+    folders = {"en": args.english, "es": args.spanish,
+               "it": args.translation and os.path.join(args.translation, "update", "it", "Message")}
+    for lang, folder in folders.items():
+        if not folder:
+            continue
+        kinds, items = message_file(folder, "MonsterKindMessage.mes"), message_file(folder, "ItemMessage.mes")
+        changed, renamed = 0, {}
+        for s in catalog["species"]:
+            old, new = s["names"].get(lang), clean(kinds.get("MK%04d" % s["id"]))
+            if new:
+                renamed[old] = new
+                changed += old != new
+                names = {**s["names"], lang: new}
+                s["names"] = {k: names[k] for k in LANGUAGES if k in names}
+        for item, names in catalog["items"].items():
+            old, new = names.get(lang) or "", clean(items.get("I%04d" % int(item)))
+            if not new and old.endswith(" Book") and old[:-5] in renamed:
+                new = renamed[old[:-5]] + " Book"  # v1.3 items are not in the base game's messages
+            if new:
+                changed += old != new
+                names[lang] = new
+                catalog["items"][item] = {k: names[k] for k in LANGUAGES if k in names}
+        if lang == "en":
+            places = message_file(folder, "LocationMessage.mes")
+            for n, place in catalog["locations"].items():
+                place["en"] = clean(places.get("loc_actual_%03d" % int(n))) or place["en"]
+        catalog["sources"]["names"][lang] = NAME_SOURCES[lang]
+        print(f"{lang}: {changed} names changed", file=sys.stderr)
+    catalog["version"] = catalog_version({k: catalog[k] for k in ("species", "art", "locations", "items")})
+    catalog["generated"] = datetime.date.today().isoformat()
+    write_catalog(catalog, args.catalog)
+    write_caps(catalog["species"], catalog["version"], args.caps)
+    print(f"catalog {args.catalog} version {catalog['version']}", file=sys.stderr)
+    return catalog["version"]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--sheet", required=True)
-    ap.add_argument("--kindparam", required=True)
+    ap.add_argument("--sheet")
+    ap.add_argument("--kindparam")
     ap.add_argument("--kindparam-update")
-    ap.add_argument("--translation", required=True)
+    ap.add_argument("--translation")
+    ap.add_argument("--english")
+    ap.add_argument("--spanish")
+    ap.add_argument("--names-only", action="store_true", help="refresh the names of an existing catalog")
     ap.add_argument("--french")
     ap.add_argument("--japanese-locations")
     ap.add_argument("--french-items", help="French ItemMessage.mes (optional, reward names)")
@@ -272,6 +351,12 @@ def main():
     ap.add_argument("--caps", default=os.path.join(root, "server", "sil", "species_caps.json"))
     ap.add_argument("--no-images", action="store_true", help="only write the catalog")
     args = ap.parse_args()
+
+    if args.names_only:
+        refresh_names(args)
+        return
+    if not (args.sheet and args.kindparam and args.translation):
+        ap.error("--sheet, --kindparam and --translation are required without --names-only")
 
     kinds = parse_kindparam(open(args.kindparam, "rb").read())
     params = parse_kindparam(open(args.kindparam_update, "rb").read()) if args.kindparam_update else kinds
@@ -373,7 +458,7 @@ def main():
                 items.setdefault(str(int(m.group(1))), {})[lang] = name.strip()
     body = {"species": species, "art": art, "locations": {str(k): v for k, v in sorted(locations.items())},
             "items": dict(sorted(items.items(), key=lambda kv: int(kv[0])))}
-    version = hashlib.sha256(json.dumps(body, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
+    version = catalog_version(body)
     catalog = {
         "version": version,
         "generated": datetime.date.today().isoformat(),
@@ -387,12 +472,10 @@ def main():
                      "6": "undead", "7": "material", "8": "corrupted", "9": "unknown"},
         **body,
     }
-    os.makedirs(os.path.dirname(args.catalog), exist_ok=True)
-    with open(args.catalog, "w", encoding="utf-8") as f:
-        json.dump(catalog, f, ensure_ascii=False, separators=(",", ":"))
-        f.write("\n")
-
+    write_catalog(catalog, args.catalog)
     write_caps(species, version, args.caps)
+    if args.english or args.spanish:
+        version = refresh_names(args)
 
     how = collections.Counter(h for _, _, h in links)
     lines = [

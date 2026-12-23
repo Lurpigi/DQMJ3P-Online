@@ -457,7 +457,7 @@
     "credits": {
       "title": "Riconoscimenti",
       "art": "Ritratti dei mostri: DQM J3 Professional Master's guide di StrangeServer & Yggdrasil.",
-      "names": "Nomi dei mostri: i testi del gioco e le traduzioni amatoriali italiana e francese.",
+      "names": "Nomi dei mostri: i testi del gioco, DQMJ3P-english-fixed e le traduzioni amatoriali italiana, spagnola e francese.",
       "game": "Dragon Quest Monsters: Joker 3 Professional, i suoi personaggi, le immagini dei mostri e il logo dello Slime © ARMOR PROJECT/BIRD STUDIO/SQUARE ENIX. Tutti i diritti riservati. Questo progetto amatoriale non è affiliato né approvato da Square Enix o Nintendo.",
       "source": "Codice sorgente"
     }
@@ -487,8 +487,8 @@
       "guide": "Guida di installazione per 3DS e per Azahar con Pretendo"
     },
     "variant": {
-      "jp": "Giapponese, oppure English Fixed v2.21",
-      "it": "Traduzione italiana 1.1.9"
+      "jp": "Giapponese, oppure English Fixed v2.21–v2.23",
+      "it": "Traduzione italiana 1.1.9–1.1.12"
     },
     "create": {
       "title": "Crea un account per Azahar senza Pretendo",
