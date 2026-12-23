@@ -87,7 +87,7 @@ Never use an Azahar patch on a real console: it can crash the game at startup.
 ### On Azahar without Pretendo
 
 1. Open the [Play online](https://lurpigi.github.io/DQMJ3P-Online/#/en/play) page of the portal.
-2. Choose your game (Japanese or English Fixed v2.21, or the Italian translation) and press **Create the
+2. Choose your game (Japanese or English Fixed v2.21–v2.23, or the Italian translation 1.1.9–1.1.12) and press **Create the
    account and download code.ips**. Keep the file somewhere safe.
 3. Copy it to `<Azahar user directory>/load/mods/00040000001ACB00/exefs/code.ips`, replacing any existing
    `code.ips`.

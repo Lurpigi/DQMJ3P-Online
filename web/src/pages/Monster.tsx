@@ -36,7 +36,7 @@ export default function MonsterPage() {
           <h1>{speciesName(cat, species, locale)}</h1>
           <p className="subtitle">#{s.id} · {t("monster.rank")} {s.rank ? RANK_LETTERS[s.rank] : "—"} · <FamilyName family={s.family} /> · {t(`size.${s.size}`, { defaultValue: "—" })}</p>
           <dl className="names">
-            {(["en", "it", "fr", "ja"] as const).filter((l) => s.names[l]).map((l) => <div key={l}><dt>{LOCALE_NAMES[l]}</dt><dd lang={l}>{s.names[l]}</dd></div>)}
+            {(["en", "it", "es", "fr", "ja"] as const).filter((l) => s.names[l]).map((l) => <div key={l}><dt>{LOCALE_NAMES[l]}</dt><dd lang={l}>{s.names[l]}</dd></div>)}
           </dl>
         </div>
       </div>

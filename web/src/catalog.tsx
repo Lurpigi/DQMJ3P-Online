@@ -2,7 +2,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 export interface Species {
-  id: number; names: Partial<Record<"en" | "it" | "fr" | "ja", string>>; rank: number | null; family: number | null;
+  id: number; names: Partial<Record<"en" | "it" | "es" | "fr" | "ja", string>>; rank: number | null; family: number | null;
   size: number; stats: number[]; art: string | null; story_copy?: boolean;
 }
 export interface Art { file: string; tiles: number; sheet_name: string; match: string }
@@ -10,7 +10,7 @@ export interface CatalogData {
   version: string; generated: string; families: Record<string, string>;
   species: Species[]; art: Record<string, Art>;
   locations: Record<string, { en: string; short?: string; ja?: string }>;
-  items: Record<string, Partial<Record<"en" | "it" | "fr", string>>>;
+  items: Record<string, Partial<Record<"en" | "it" | "es" | "fr", string>>>;
 }
 export interface Catalog extends CatalogData { byId: Map<number, Species> }
 

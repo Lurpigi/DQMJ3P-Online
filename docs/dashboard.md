@@ -97,7 +97,7 @@ python -I tools/import-monsters/import_monsters.py \
 ```
 
 It matches every sheet row to game species ids by name and max stats (never by row order) and writes
-`server/dashboard/data/monsters.json` (names in it/en/fr/ja, rank, family, size, stats, locations, items),
+`server/dashboard/data/monsters.json` (names in en/it/es/fr/ja, rank, family, size, stats, locations, items),
 `web/public/monsters/s####.webp` and `tools/import-monsters/report.md` (match evidence, the rows it could
 not match). Large monsters keep their 2–4 stacked tiles, as in the game's party list. It also writes
 `server/sil/species_caps.json`, the max stats the SIL server's Grand Prix team check uses.
@@ -108,6 +108,18 @@ values too: with the placeholders, the guide's "Re Vearn" row (Vearn, the Behold
 its "Vearn" row (Great King Vearn) stayed unmatched. On 2026-12-03 the portraits were fixed with this
 matching (901 and 902, and 835 Kandar, which shares the portrait of its story copy 582); names, locations
 and items were kept from the previous catalog.
+
+To refresh only the names, without the guide and the KindParam files:
+
+```bash
+python -I tools/import-monsters/import_monsters.py --names-only \
+  --translation ../DQMJ3P-IT-FanTranslation --english en-romfs/data/Message --spanish es-romfs/data/Message
+```
+
+English names come from [DQMJ3P-english-fixed](https://github.com/Akoi89/DQMJ3P-english-fixed) (since 2026-12-23,
+v2.23: the base game its patch produces), because its players see those names; before, they were the 2021
+patch's. Spanish names come from the Spanish v1.3 update. The seven v1.3 skill books (items 1079–1085) are
+only in the English update, so their names are the monster's name plus "Book".
 
 The 721 portraits are committed in `web/public/monsters/` (about 2.7 MB, published with the site). Each
 catalog `art` entry records the guide row and the SHA-256 of the source image, so a rerun on another
