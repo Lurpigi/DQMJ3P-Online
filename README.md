@@ -59,7 +59,9 @@ install it first.
 **Which patch file:**
 - **3DS with Pretendo** and **Azahar with Pretendo:** the
   [releases](https://github.com/Lurpigi/DQMJ3P-Online/releases) have a ready `code.ips` for each game
-  language (no translation, Italian, English Fixed). Use the `3ds` folder on a console and the
+  language (no translation, Italian, English Fixed). If you play English Fixed **on the cartridge**, with the
+  Luma folder made by its script, use `english-fixed-2.23-cartridge`: the other English file would remove
+  the script's own fixes. Use the `3ds` folder on a console and the
   `azahar-enhanced` folder on Azahar. You can also build them yourself (see
   [Building the patch](#building-the-patch)).
 - **Azahar without Pretendo:** the release files do not work, because they have no player ID. Use the
