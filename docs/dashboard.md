@@ -113,13 +113,14 @@ To refresh only the names, without the guide and the KindParam files:
 
 ```bash
 python -I tools/import-monsters/import_monsters.py --names-only \
-  --translation ../DQMJ3P-IT-FanTranslation --english en-romfs/data/Message --spanish es-romfs/data/Message
+  --translation ../DQMJ3P-IT-FanTranslation --english en-update-romfs/data/Message --spanish es-romfs/data/Message
 ```
 
-English names come from [DQMJ3P-english-fixed](https://github.com/Akoi89/DQMJ3P-english-fixed) (since 2026-12-23,
-v2.23: the base game its patch produces), because its players see those names; before, they were the 2021
-patch's. Spanish names come from the Spanish v1.3 update. The seven v1.3 skill books (items 1079–1085) are
-only in the English update, so their names are the monster's name plus "Book".
+English names come from [DQMJ3P-english-fixed](https://github.com/Akoi89/DQMJ3P-english-fixed) (v2.25 since
+2026-12-28), because its players see those names; before 2026-12-23 they were the 2021 patch's. Take them from
+its v1.3 **update**: since v2.25 the base game's files keep the old names, and the update's replace them in game.
+The update has no `LocationMessage.mes`: add the base game's to the folder.
+Spanish names come from the Spanish v1.3 update.
 
 The 721 portraits are committed in `web/public/monsters/` (about 2.7 MB, published with the site). Each
 catalog `art` entry records the guide row and the SHA-256 of the source image, so a rerun on another
