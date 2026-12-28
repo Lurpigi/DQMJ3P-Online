@@ -11,8 +11,9 @@ Sources (all local files, nothing is fetched from the network):
                 file only has placeholders for species 901-907. Rows are matched on these values too.
   --translation a DQMJ3P-IT-FanTranslation checkout: update/{it,eng}/Message/MonsterKindMessage.mes
                 (the v1.3 update texts, newer than it/ and eng/), it|eng/Message/LocationMessage.mes
-  --english     Message folder of the DQMJ3P-english-fixed base game (optional: monster, item and
-                location names). Without it the English names are those of update/eng, the 2021 patch
+  --english     Message folder of the DQMJ3P-english-fixed v1.3 update (optional: monster, item and location
+                names; since v2.25 the base game keeps old names) plus the base game's LocationMessage.mes.
+                Without it the English names are those of update/eng, the 2021 patch
   --spanish     Message folder of the Spanish v1.3 update (optional: monster and item names)
   --french      a French MonsterKindMessage.mes (optional)
   --japanese-locations  an untranslated LocationMessage.mes (optional, Japanese location names)
@@ -302,18 +303,15 @@ def refresh_names(args):
         if not folder:
             continue
         kinds, items = message_file(folder, "MonsterKindMessage.mes"), message_file(folder, "ItemMessage.mes")
-        changed, renamed = 0, {}
+        changed = 0
         for s in catalog["species"]:
             old, new = s["names"].get(lang), clean(kinds.get("MK%04d" % s["id"]))
             if new:
-                renamed[old] = new
                 changed += old != new
                 names = {**s["names"], lang: new}
                 s["names"] = {k: names[k] for k in LANGUAGES if k in names}
         for item, names in catalog["items"].items():
             old, new = names.get(lang) or "", clean(items.get("I%04d" % int(item)))
-            if not new and old.endswith(" Book") and old[:-5] in renamed:
-                new = renamed[old[:-5]] + " Book"  # v1.3 items are not in the base game's messages
             if new:
                 changed += old != new
                 names[lang] = new
