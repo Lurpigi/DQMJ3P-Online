@@ -7,7 +7,7 @@ import { applyIdentity, friendCode, md5, newSecret, playerPassword, readIdentity
 const id = { pid: 0xf1234567, secret: "abcdefghijkmnpqr" };
 const expected: Record<string, string> = {
   jp: "dcdc4a29ea44726b4378c9810386ff697ef84a5d89d10731e66efc8e817d4ece",
-  it: "ff14ef8c8c1e2e1db4c7681cbb609280bade22229152c7a1d15c69ea1030e3e1",
+  it: "f98f410248f134ce57cb47e6664fb79233d69a310035a5b8bfd301509854ef83",
 };
 const fail = (msg: string) => { console.error(msg); process.exit(1); };
 

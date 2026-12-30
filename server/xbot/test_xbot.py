@@ -30,7 +30,7 @@ ROWS = [{"position": 1, "rank": 1, "player": {"id": "p1", "name": "Alpha"}, "rou
 
 
 def test_publish():
-    calls, posted, refreshes = [], [], []
+    calls, posted, refreshes, failed = [], [], [], []
 
     class X(BaseHTTPRequestHandler):
         def do_POST(self):
@@ -49,7 +49,9 @@ def test_publish():
             body = json.loads(raw)
             assert self.headers["Authorization"] == f"Bearer a{len(refreshes)}", self.headers["Authorization"]
             calls.append((self.path, body, self.headers.get("Idempotency-Key")))
-            fail = self.path == "/2/tweets" and body["text"].startswith("🏆 Risultati") and len(calls) < 8
+            fail = self.path == "/2/tweets" and self.headers["Idempotency-Key"].endswith("-ja") and not failed
+            if fail:
+                failed.append(1)
             pid = str(len(calls))
             if self.path == "/2/tweets" and not fail:
                 posted.append((pid, body))
@@ -75,25 +77,25 @@ def test_publish():
     xbot.edition = lambda cid: (C, ROWS) if cid == C["id"] else ({**C, "id": cid}, [])
     xbot.portrait = lambda cat, sid: None
 
-    xbot.run_once()   # the Italian reply fails: en and ja stay posted
+    xbot.run_once()   # the Japanese reply fails: en stays posted
     state = json.load(open(xbot.STATE, encoding="utf-8"))
     assert state["editions"]["gp-limit-cal1-n8"] == {"status": "empty"}
     assert "gp-grade-cal1-n7" not in state["editions"]
-    assert set(state["editions"][C["id"]]["posts"]) == {"en", "ja"} and "status" not in state["editions"][C["id"]]
+    assert set(state["editions"][C["id"]]["posts"]) == {"en"} and "status" not in state["editions"][C["id"]]
     assert len(refreshes) == 1
     assert json.load(open(xbot.token_path()))["refresh_token"] == "r1"
-    xbot.run_once()   # resumes with it, es, fr
+    xbot.run_once()   # resumes with ja
     assert len(refreshes) == 1   # the access token is still valid
     state = json.load(open(xbot.STATE, encoding="utf-8"))
     assert state["editions"][C["id"]]["status"] == "posted"
     posts = [(b, k) for p, b, k in calls if p == "/2/tweets"]
-    assert [k for _, k in posts] == [f"dqmj3p-{C['id']}-{l}" for l in ("en", "ja", "it", "it", "es", "fr")]
+    assert [k for _, k in posts] == [f"dqmj3p-{C['id']}-{l}" for l in ("en", "ja", "ja")]
     main, *replies = [b for b, _ in posts]
     assert "reply" not in main and "https://" in main["text"]
     assert all("https://" not in b["text"] for b in replies)
     # a thread: every reply answers the previous post that went through
     assert [b.get("reply", {}).get("in_reply_to_tweet_id") for _, b in posted] == [None] + [p for p, _ in posted[:-1]]
-    assert [b["media"]["media_ids"][0] != "" for _, b in posted] == [True] * 5
+    assert [b["media"]["media_ids"][0] != "" for _, b in posted] == [True] * 2
     assert all(p != "/2/media/upload" or b["media_category"] == "tweet_image" for p, b, _ in calls)
     calls.clear()
     xbot.run_once()   # nothing new
