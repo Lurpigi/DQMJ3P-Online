@@ -1,8 +1,9 @@
 # X bot: Grand Prix results
 
 When a Grand Prix edition (Masters or Challengers) closes, the bot posts its podium on X. The main post is
-in English and carries the image and the link to the edition on the portal. One reply follows in each other
-portal language (Japanese, Italian, Spanish, French), each with its own image and no link.
+in English and carries the image and the link to the edition on the portal. One reply follows in
+Japanese, with its own image and no link. The Italian, Spanish and French texts are still in `xbot.py`:
+add a language to `LANGS` to post it again.
 
 | Part | Where |
 |---|---|
@@ -27,7 +28,7 @@ Editions with no players are skipped. Editions that ended before `XBOT_SINCE` ar
 
 The X API is pay-per-use. The pricing page lists $0.015 for a post and $0.20 for a post with a URL;
 check the [current prices](https://docs.x.com/x-api/getting-started/pricing). Only the main post carries
-a link, so an edition costs about $0.26 plus the image uploads. That is two editions a week at most.
+a link, so an edition costs about $0.22 plus any charge for the image uploads. That is two editions a week at most.
 
 ## Setup
 

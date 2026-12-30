@@ -1,5 +1,5 @@
 """Grand Prix results on X: one post per finished edition (Masters and Challengers), with a podium
-image, and one reply per extra language.
+image, and one reply per extra language (Japanese).
 
 Reads only the public portal API and the public monster portraits, so it sees what anyone sees on the
 portal (no friend codes, hidden players already left out).
@@ -43,7 +43,8 @@ CATALOG = os.environ.get("XBOT_CATALOG", os.path.join(HERE, "..", "dashboard", "
 STATE = os.environ.get("XBOT_STATE", os.path.join(HERE, "state.json"))
 SINCE = os.environ.get("XBOT_SINCE", "")
 X_API = os.environ.get("XBOT_X_API", "https://api.x.com/2").rstrip("/")
-LANGS = ("en", "ja", "it", "es", "fr")   # the first one is the main post, the others are replies
+# Posted languages: the first one is the main post, the others are replies. TEXT also has it, es and fr.
+LANGS = ("en", "ja")
 PODIUM = 3
 X_LIMIT = 280
 
